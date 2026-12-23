@@ -2,8 +2,13 @@ name: Generate Snake
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "0 */12 * * *" # обновление каждые 12 часов вместо редкого раза в сутки
   workflow_dispatch:
+    inputs:
+      palette:
+        description: "Дополнительная палитра (например, github-dark, radical, tokyonight)"
+        required: false
+        default: "github-dark"
 
 concurrency:
   group: generate-snake-${{ github.ref }}
@@ -12,20 +17,29 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
 
     steps:
-      - name: Generate github-contribution-grid-snake.svg
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate contribution snakes
         uses: Platane/snk/svg-only@v3
         with:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
-            dist/github-snake.svg
+            dist/github-snake.svg?palette=github
             dist/github-snake-dark.svg?palette=github-dark
+            dist/github-snake-neon.svg?palette=radical
+            dist/github-snake-ocean.svg?palette=oceanic
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Optimize SVGs (SVGO)
+        run: |
+          npx --yes svgo -f dist --multipass
 
       - name: Push to output branch
         uses: crazy-max/ghaction-github-pages@v4
@@ -33,5 +47,6 @@ jobs:
           target_branch: output
           build_dir: dist
           keep_history: false
+          commit_message: "chore(snake): regenerate contribution SVG assets"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
